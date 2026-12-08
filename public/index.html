@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b14">
+<title>Вместе — смотрим видео вдвоём</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Лобби -->
+<main id="lobby" class="lobby" hidden>
+  <div class="glow"></div>
+  <div class="lobby-card">
+    <div class="logo"><span class="logo-mark">▶</span> Вместе</div>
+    <h1>Смотрите видео вместе,<br>даже когда вы далеко</h1>
+    <p class="sub">YouTube и VK Video синхронно у всех в комнате. Пауза, перемотка и чат — общие.</p>
+    <button id="createBtn" class="btn btn-primary btn-big">Создать комнату</button>
+    <form id="joinForm" class="join">
+      <input id="joinCode" placeholder="Код или ссылка комнаты" autocomplete="off">
+      <button class="btn">Войти</button>
+    </form>
+    <ul class="how">
+      <li><b>1</b> Создай комнату</li>
+      <li><b>2</b> Отправь ссылку другу</li>
+      <li><b>3</b> Вставь ссылку на видео</li>
+    </ul>
+  </div>
+</main>
+
+<!-- Комната -->
+<div id="room" class="room" hidden>
+  <header class="topbar">
+    <a href="/" class="logo small"><span class="logo-mark">▶</span> Вместе</a>
+    <div class="people" id="people"></div>
+    <button id="inviteBtn" class="btn btn-primary btn-sm">Пригласить</button>
+  </header>
+
+  <div class="layout">
+    <section class="stage">
+      <form id="srcForm" class="src">
+        <input id="srcInput" placeholder="Вставь ссылку YouTube или VK Video" autocomplete="off" inputmode="url">
+        <button class="btn btn-primary">Смотреть</button>
+      </form>
+
+      <div class="player-wrap" id="playerWrap">
+        <div id="playerHost"></div>
+        <div class="empty" id="emptyState">
+          <div class="empty-icon">🎬</div>
+          <div>Вставь ссылку на видео сверху —<br>оно включится у всех в комнате</div>
+        </div>
+        <button class="tap-join" id="tapJoin" hidden>▶ Нажми, чтобы смотреть со всеми</button>
+        <div class="reactions-layer" id="reactLayer"></div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button class="ctl" id="backBtn" title="Назад 10 сек">⟲ 10</button>
+        <button class="ctl ctl-main" id="playBtn" title="Пуск / пауза">▶</button>
+        <button class="ctl" id="fwdBtn" title="Вперёд 10 сек">10 ⟳</button>
+        <span class="time" id="timeNow">0:00</span>
+        <input type="range" id="seekBar" min="0" max="1000" value="0">
+        <span class="time" id="timeDur">0:00</span>
+        <button class="ctl" id="syncBtn" title="Догнать всех">⇆</button>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+
+    <aside class="side">
+      <div class="react-bar" id="reactBar">
+        <button>😂</button><button>❤️</button><button>🔥</button><button>😱</button><button>👍</button><button>😭</button>
+      </div>
+      <div class="chat" id="chat"></div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" placeholder="Сообщение…" autocomplete="off" maxlength="500">
+        <button class="btn btn-primary" aria-label="Отправить">➤</button>
+      </form>
+    </aside>
+  </div>
+</div>
+
+<!-- Имя -->
+<div class="modal" id="nameModal" hidden>
+  <form class="modal-card" id="nameForm">
+    <h2>Как тебя зовут?</h2>
+    <p class="sub">Это имя увидят все в комнате</p>
+    <input id="nameInput" maxlength="24" autocomplete="nickname" required>
+    <button class="btn btn-primary btn-big">Войти в комнату</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
