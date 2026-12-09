@@ -272,6 +272,7 @@ function showRoom(roomId) {
     $('playerHost').innerHTML = '';
     $('tapJoin').hidden = true;
     $('emptyState').hidden = !!src;
+    $('fsBtn').hidden = !src;
     status('');
     if (!src) return;
     const h = {

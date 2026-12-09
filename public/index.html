@@ -53,6 +53,11 @@
         </div>
         <button class="tap-join" id="tapJoin" hidden>▶ Нажми, чтобы смотреть со всеми</button>
         <div class="reactions-layer" id="reactLayer"></div>
+        <!-- Кнопка полного экрана на месте кнопки YouTube (правый нижний угол видео) -->
+        <button type="button" class="fs-corner" id="fsBtn" title="Во весь экран" hidden>
+          <svg class="ic-enter" viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+          <svg class="ic-exit" viewBox="0 0 24 24" width="26" height="26"><path fill="#fff" d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
+        </button>
         <div class="fs-chat" id="fsChat"></div>
         <div class="fs-bar">
           <button type="button" id="fsMsgBtn" title="Написать">💬</button>
@@ -73,7 +78,6 @@
         <input type="range" id="seekBar" min="0" max="1000" value="0">
         <span class="time" id="timeDur">0:00</span>
         <button class="ctl" id="syncBtn" title="Догнать всех">⇆</button>
-        <button class="ctl" id="fsBtn" title="На весь экран (с чатом)">⛶</button>
       </div>
       <div class="status" id="status"></div>
     </section>
