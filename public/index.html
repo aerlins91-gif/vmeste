@@ -53,6 +53,16 @@
         </div>
         <button class="tap-join" id="tapJoin" hidden>▶ Нажми, чтобы смотреть со всеми</button>
         <div class="reactions-layer" id="reactLayer"></div>
+        <div class="fs-chat" id="fsChat"></div>
+        <div class="fs-bar">
+          <button type="button" id="fsMsgBtn" title="Написать">💬</button>
+          <button type="button" id="fsExit" title="Выйти из полного экрана">✕</button>
+        </div>
+        <div class="fs-reply" id="fsReply" hidden></div>
+        <form class="fs-input" id="fsForm" hidden>
+          <input id="fsInput" placeholder="Сообщение…" autocomplete="off" maxlength="500">
+          <button class="btn btn-primary" aria-label="Отправить">➤</button>
+        </form>
       </div>
 
       <div class="controls" id="controls">
@@ -63,6 +73,7 @@
         <input type="range" id="seekBar" min="0" max="1000" value="0">
         <span class="time" id="timeDur">0:00</span>
         <button class="ctl" id="syncBtn" title="Догнать всех">⇆</button>
+        <button class="ctl" id="fsBtn" title="На весь экран (с чатом)">⛶</button>
       </div>
       <div class="status" id="status"></div>
     </section>

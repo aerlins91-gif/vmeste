@@ -91,7 +91,8 @@ class YTPlayer {
     ytApi().then(() => {
       this.p = new YT.Player(div, {
         videoId: src.id,
-        playerVars: { playsinline: 1, rel: 0, autoplay: 0, enablejsapi: 1, origin: location.origin },
+        // fs: 0 — прячем кнопку полноэкранного режима YouTube, вместо неё наша ⛶ (с чатом поверх)
+        playerVars: { playsinline: 1, rel: 0, autoplay: 0, fs: 0, enablejsapi: 1, origin: location.origin },
         events: {
           onReady: () => {
             this.ready = true; h.ready();
@@ -247,7 +248,7 @@ function showRoom(roomId) {
       status('');
       renderUsers(d.users);
       $('chat').innerHTML = '';
-      d.chat.forEach(addMsg);
+      d.chat.forEach((m) => addMsg(m, false));
       onState(d.state);
     });
     es.addEventListener('state', (e) => onState(JSON.parse(e.data).state));
@@ -405,12 +406,12 @@ function showRoom(roomId) {
   }
   /* --- ответы на сообщения --- */
   let replyTo = null;
-  function startReply(m) {
+  function startReply(m, focus = true) {
     replyTo = m;
     $('rbName').textContent = 'Ответ: ' + m.name;
     $('rbText').textContent = m.text;
     $('replyBar').hidden = false;
-    $('chatInput').focus();
+    if (focus) $('chatInput').focus();
   }
   function cancelReply() { replyTo = null; $('replyBar').hidden = true; }
   $('replyCancel').onclick = cancelReply;
@@ -438,7 +439,7 @@ function showRoom(roomId) {
     });
   }
 
-  function addMsg(m) {
+  function addMsg(m, live = true) {
     const box = $('chat');
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     if (m.sys) {
@@ -474,6 +475,7 @@ function showRoom(roomId) {
       row.append(el, rb);
       addSwipe(row, el, m);
       box.appendChild(row);
+      if (live) fsShow(m);
     }
     if (nearBottom || m.uid === uid) box.scrollTop = box.scrollHeight;
   }
@@ -522,6 +524,94 @@ function showRoom(roomId) {
     if (first) connect();
     else { post({ type: 'rename', name: n }); connect(); }
   };
+
+  /* --- клавиатура на телефоне: комната занимает только видимую часть экрана --- */
+  const vv = window.visualViewport;
+  const isPhone = () => window.matchMedia('(max-width: 860px)').matches;
+  function fitViewport() {
+    if (!vv) return;
+    document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+    document.documentElement.style.setProperty('--vvtop', vv.offsetTop + 'px');
+  }
+  if (vv) { vv.addEventListener('resize', fitViewport); vv.addEventListener('scroll', fitViewport); fitViewport(); }
+  $('chatInput').addEventListener('focus', () => {
+    if (!isPhone()) return;
+    $('room').classList.add('kb');
+    setTimeout(() => { fitViewport(); $('chat').scrollTop = $('chat').scrollHeight; }, 300);
+  });
+  $('chatInput').addEventListener('blur', () => {
+    // если нажали «отправить», фокус вернётся — не дёргаем раскладку
+    setTimeout(() => { if (document.activeElement !== $('chatInput')) $('room').classList.remove('kb'); fitViewport(); }, 150);
+  });
+  // После отправки оставляем клавиатуру открытой
+  $('chatForm').addEventListener('submit', () => { if (isPhone()) $('chatInput').focus(); });
+
+  /* --- полный экран с сообщениями поверх (как в Rave) --- */
+  const wrap = $('playerWrap');
+  const isFs = () => $('room').classList.contains('fs');
+  function enterFs() {
+    $('room').classList.add('fs');
+    const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(wrap)).then(() => {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+      }).catch(() => {});
+    }
+  }
+  function exitFs() {
+    $('room').classList.remove('fs');
+    $('fsForm').hidden = true; $('fsReply').hidden = true;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    }
+    if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
+  }
+  $('fsBtn').onclick = () => (isFs() ? exitFs() : enterFs());
+  $('fsExit').onclick = exitFs;
+  const onFsChange = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && isFs()) exitFs(); };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+
+  function fsOpenInput() {
+    $('fsForm').hidden = false;
+    $('fsReply').hidden = !replyTo;
+    if (replyTo) $('fsReply').textContent = '↩ ' + replyTo.name + ': ' + replyTo.text;
+    $('fsInput').focus();
+  }
+  $('fsMsgBtn').onclick = () => ($('fsForm').hidden ? fsOpenInput() : ($('fsForm').hidden = true, $('fsReply').hidden = true));
+  $('fsForm').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('fsInput').value.trim();
+    if (!text) return;
+    $('fsInput').value = '';
+    post({ type: 'chat', text, replyTo: replyTo ? replyTo.id : undefined });
+    cancelReply();
+    $('fsForm').hidden = true; $('fsReply').hidden = true;
+    $('fsInput').blur();
+  };
+
+  // Сообщение всплывает поверх видео на 8 секунд; нажми на него — ответить
+  function fsShow(m) {
+    if (!isFs()) return;
+    const box = $('fsChat');
+    const el = document.createElement('div');
+    el.className = 'fs-msg';
+    const who = document.createElement('div');
+    who.className = 'who'; who.style.color = color(m.uid); who.textContent = m.name;
+    el.appendChild(who);
+    if (m.reply) {
+      const q = document.createElement('div'); q.className = 'fq';
+      q.textContent = m.reply.name + ': ' + m.reply.text;
+      el.appendChild(q);
+    }
+    const tx = document.createElement('div'); tx.textContent = m.text;
+    el.appendChild(tx);
+    if (m.uid !== uid) el.onclick = () => { startReply(m, false); fsOpenInput(); };
+    box.appendChild(el);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => el.classList.add('out'), 8000);
+    setTimeout(() => el.remove(), 8700);
+  }
 
   syncClock().then(() => setInterval(syncClock, 60000));
   if (myName) connect(); else askName();

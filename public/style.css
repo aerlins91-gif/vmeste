@@ -102,12 +102,33 @@ h1 { font-size: 30px; line-height: 1.15; margin: 26px 0 12px; }
 .modal-card h2 { margin: 0; }
 .modal-card .sub { margin: 0; }
 
+/* Свой полноэкранный режим: видео + сообщения поверх, как в Rave */
+.fs-chat, .fs-bar, .fs-input { display: none; }
+.room.fs .player-wrap { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.room.fs .fs-chat { display: flex; position: absolute; left: 12px; bottom: 70px; width: min(380px, 55%); flex-direction: column; gap: 6px; z-index: 7; pointer-events: none; }
+.fs-msg { pointer-events: auto; cursor: pointer; background: #000000b8; backdrop-filter: blur(6px); color: #fff; border-radius: 12px; padding: 6px 10px; font-size: 14px; animation: fsIn .25s ease-out; transition: opacity .6s; word-wrap: break-word; }
+.fs-msg.out { opacity: 0; }
+.fs-msg .who { font-size: 12px; font-weight: 700; }
+.fs-msg .fq { font-size: 11px; opacity: .7; border-left: 2px solid #fff8; padding-left: 6px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes fsIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.room.fs .fs-bar { display: flex; position: absolute; top: 10px; right: 10px; gap: 8px; z-index: 8; }
+.fs-bar button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: #000000a0; color: #fff; font-size: 18px; cursor: pointer; }
+.room.fs .fs-input:not([hidden]) { display: flex; position: absolute; left: 12px; right: 12px; bottom: 12px; gap: 8px; z-index: 8; max-width: 520px; }
+.fs-input input { flex: 1; background: #000000c0; border-color: #ffffff30; color: #fff; }
+.fs-reply { position: absolute; left: 12px; bottom: 58px; font-size: 12px; color: #fff; background: #000000c0; border-radius: 8px; padding: 3px 8px; z-index: 8; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: #fff; color: #111; padding: 10px 16px; border-radius: 99px; font-weight: 600; opacity: 0; transition: .25s; pointer-events: none; z-index: 60; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* Телефон */
 @media (max-width: 860px) {
-  .room { height: 100dvh; }
+  /* Комната всегда ровно по видимой части экрана — клавиатура её не сдвигает */
+  .room { position: fixed; left: 0; right: 0; top: var(--vvtop, 0px); height: var(--vvh, 100dvh); }
+  /* Пока открыта клавиатура: прячем лишнее, видео остаётся сверху */
+  .room.kb .topbar, .room.kb .src, .room.kb .controls, .room.kb .status, .room.kb .react-bar { display: none; }
+  .room.kb .stage { padding: 0; }
+  .room.kb .player-wrap { border-radius: 0; }
+  .room.kb .side { min-height: 0; }
   .layout { display: flex; flex-direction: column; overflow: hidden; }
   .stage { padding: 8px; gap: 6px; overflow: visible; flex: none; }
   .src input, .src .btn { padding: 9px 11px; }
