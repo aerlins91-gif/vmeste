@@ -550,17 +550,46 @@ function showRoom(roomId) {
   /* --- полный экран с сообщениями поверх (как в Rave) --- */
   const wrap = $('playerWrap');
   const isFs = () => $('room').classList.contains('fs');
+  const isApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let idleTimer, hintShown = false;
+  function wake() {
+    $('room').classList.remove('idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (isFs()) $('room').classList.add('idle'); }, 3000);
+  }
+  ['touchstart', 'mousemove', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (isFs()) wake(); }, { passive: true }));
+
+  // Если браузер не пустил в настоящий полный экран — подсказываем, как сделать
+  function fsHint() {
+    if (hintShown || isApp() || document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (!isPhone() && !isIOS()) return;
+    hintShown = true;
+    $('fsHint').innerHTML = isIOS()
+      ? 'iPhone не даёт сайтам убирать панели Safari.<br><b>Поверни телефон боком</b> — станет почти весь экран.<br>А чтобы панелей не было совсем: <b>Поделиться → На экран «Домой»</b> и открывай «Вместе» оттуда, как приложение.'
+      : 'Браузер не дал включить полный экран.<br><b>Поверни телефон боком</b>, а лучше: меню <b>⋮ → Добавить на главный экран</b> и открывай «Вместе» оттуда — без панелей браузера.';
+    $('fsHint').hidden = false;
+    setTimeout(() => { $('fsHint').hidden = true; }, 9000);
+  }
+  $('fsHint').onclick = () => { $('fsHint').hidden = true; };
+
   function enterFs() {
     $('room').classList.add('fs');
+    wake();
     const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
     if (req) {
-      Promise.resolve(req.call(wrap)).then(() => {
-        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-      }).catch(() => {});
+      try {
+        Promise.resolve(req.call(wrap, { navigationUI: 'hide' })).then(() => {
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+        }).catch(() => {});
+      } catch {}
     }
+    setTimeout(fsHint, 700);
   }
   function exitFs() {
-    $('room').classList.remove('fs');
+    $('room').classList.remove('fs', 'idle');
+    clearTimeout(idleTimer);
+    $('fsHint').hidden = true;
     $('fsForm').hidden = true; $('fsReply').hidden = true;
     if (document.fullscreenElement || document.webkitFullscreenElement) {
       (document.exitFullscreen || document.webkitExitFullscreen).call(document);
