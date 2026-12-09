@@ -105,6 +105,9 @@ h1 { font-size: 30px; line-height: 1.15; margin: 26px 0 12px; }
 .fs-corner { position: absolute; right: 6px; bottom: 6px; width: 44px; height: 40px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; z-index: 9; display: grid; place-items: center; filter: drop-shadow(0 0 3px #000c); }
 .fs-corner:hover { background: #ffffff1f; }
 .fs-corner .ic-exit { display: none; }
+/* VK: своя кнопка VK видна, а наша — невидимая зона точно над ней. Нажал на значок VK → наш режим с сообщениями */
+.fs-corner.vk { right: 0; bottom: 0; width: 52px; height: 44px; background: transparent !important; filter: none; border-radius: 0; }
+.fs-corner.vk svg { display: none !important; }
 .room.fs .fs-corner .ic-enter { display: none; }
 .room.fs .fs-corner .ic-exit { display: block; }
 

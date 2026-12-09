@@ -273,6 +273,7 @@ function showRoom(roomId) {
     $('tapJoin').hidden = true;
     $('emptyState').hidden = !!src;
     $('fsBtn').hidden = !src;
+    $('fsBtn').classList.toggle('vk', !!src && src.type === 'vk');
     status('');
     if (!src) return;
     const h = {
@@ -562,9 +563,10 @@ function showRoom(roomId) {
 
   // Если браузер не пустил в настоящий полный экран — подсказываем, как сделать
   function fsHint() {
-    if (hintShown || isApp() || document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (hintShown || localStorage.getItem('fsHintSeen') || isApp() || document.fullscreenElement || document.webkitFullscreenElement) return;
     if (!isPhone() && !isIOS()) return;
     hintShown = true;
+    localStorage.setItem('fsHintSeen', '1'); // показываем один раз, больше не мешает
     $('fsHint').innerHTML = isIOS()
       ? 'iPhone не даёт сайтам убирать панели Safari.<br><b>Поверни телефон боком</b> — станет почти весь экран.<br>А чтобы панелей не было совсем: <b>Поделиться → На экран «Домой»</b> и открывай «Вместе» оттуда, как приложение.'
       : 'Браузер не дал включить полный экран.<br><b>Поверни телефон боком</b>, а лучше: меню <b>⋮ → Добавить на главный экран</b> и открывай «Вместе» оттуда — без панелей браузера.';
@@ -597,7 +599,6 @@ function showRoom(roomId) {
     if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
   }
   $('fsBtn').onclick = () => (isFs() ? exitFs() : enterFs());
-  $('fsExit').onclick = exitFs;
   const onFsChange = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && isFs()) exitFs(); };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
