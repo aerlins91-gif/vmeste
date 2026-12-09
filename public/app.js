@@ -403,19 +403,78 @@ function showRoom(roomId) {
       box.appendChild(el);
     }
   }
+  /* --- ответы на сообщения --- */
+  let replyTo = null;
+  function startReply(m) {
+    replyTo = m;
+    $('rbName').textContent = 'Ответ: ' + m.name;
+    $('rbText').textContent = m.text;
+    $('replyBar').hidden = false;
+    $('chatInput').focus();
+  }
+  function cancelReply() { replyTo = null; $('replyBar').hidden = true; }
+  $('replyCancel').onclick = cancelReply;
+
+  function jumpTo(id) {
+    const el = document.querySelector(`.msg[data-id="${id}"]`);
+    if (!el) return toast('Это сообщение уже не в истории');
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+
+  // Свайп вправо по сообщению — ответить (как в Telegram)
+  function addSwipe(row, bubble, m) {
+    let x0 = null, y0 = 0, dx = 0;
+    row.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; }, { passive: true });
+    row.addEventListener('touchmove', (e) => {
+      if (x0 === null) return;
+      dx = e.touches[0].clientX - x0;
+      if (Math.abs(e.touches[0].clientY - y0) > 30) { x0 = null; bubble.style.transform = ''; return; }
+      if (dx > 0) bubble.style.transform = `translateX(${Math.min(dx, 70)}px)`;
+    }, { passive: true });
+    row.addEventListener('touchend', () => {
+      if (x0 !== null && dx > 55) { startReply(m); if (navigator.vibrate) navigator.vibrate(15); }
+      x0 = null; bubble.style.transform = '';
+    });
+  }
+
   function addMsg(m) {
     const box = $('chat');
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    const el = document.createElement('div');
-    if (m.sys) { el.className = 'msg sys'; el.textContent = m.text; }
-    else {
-      el.className = 'msg' + (m.uid === uid ? ' mine' : '');
+    if (m.sys) {
+      const el = document.createElement('div');
+      el.className = 'msg sys'; el.textContent = m.text;
+      box.appendChild(el);
+    } else {
+      const mine = m.uid === uid;
+      const row = document.createElement('div');
+      row.className = 'msg-row' + (mine ? ' mine' : '');
+      const el = document.createElement('div');
+      el.className = 'msg' + (mine ? ' mine' : '');
+      el.dataset.id = m.id;
       const who = document.createElement('div');
       who.className = 'who'; who.style.color = color(m.uid); who.textContent = m.name;
+      el.appendChild(who);
+      if (m.reply) {
+        const q = document.createElement('div');
+        q.className = 'quote';
+        q.style.borderLeftColor = color(m.reply.uid || '');
+        const qn = document.createElement('div'); qn.className = 'q-name'; qn.textContent = m.reply.name;
+        const qt = document.createElement('div'); qt.className = 'q-text'; qt.textContent = m.reply.text;
+        q.append(qn, qt);
+        q.onclick = () => jumpTo(m.reply.id);
+        el.appendChild(q);
+      }
       const tx = document.createElement('div'); tx.textContent = m.text;
-      el.append(who, tx);
+      el.appendChild(tx);
+      const rb = document.createElement('button');
+      rb.className = 'reply-btn'; rb.type = 'button'; rb.title = 'Ответить'; rb.textContent = '↩';
+      rb.onclick = () => startReply(m);
+      el.ondblclick = () => startReply(m);
+      row.append(el, rb);
+      addSwipe(row, el, m);
+      box.appendChild(row);
     }
-    box.appendChild(el);
     if (nearBottom || m.uid === uid) box.scrollTop = box.scrollHeight;
   }
   $('chatForm').onsubmit = (e) => {
@@ -423,7 +482,8 @@ function showRoom(roomId) {
     const text = $('chatInput').value.trim();
     if (!text) return;
     $('chatInput').value = '';
-    post({ type: 'chat', text });
+    post({ type: 'chat', text, replyTo: replyTo ? replyTo.id : undefined });
+    cancelReply();
   };
   $('reactBar').onclick = (e) => { if (e.target.tagName === 'BUTTON') post({ type: 'react', emoji: e.target.textContent }); };
   function floatReact(emoji, name) {

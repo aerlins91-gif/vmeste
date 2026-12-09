@@ -77,6 +77,22 @@ h1 { font-size: 30px; line-height: 1.15; margin: 26px 0 12px; }
 .msg { background: var(--panel2); border-radius: 12px; padding: 7px 10px; max-width: 92%; align-self: flex-start; word-wrap: break-word; }
 .msg.mine { align-self: flex-end; background: #3b2a66; }
 .msg .who { font-size: 12px; font-weight: 700; margin-bottom: 1px; }
+.msg-row { display: flex; align-items: center; gap: 4px; max-width: 100%; touch-action: pan-y; }
+.msg-row.mine { flex-direction: row-reverse; align-self: flex-end; }
+.msg-row:not(.mine) { align-self: flex-start; }
+.msg-row .msg { max-width: calc(100% - 36px); transition: transform .15s; }
+.reply-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; width: 28px; height: 28px; border-radius: 50%; opacity: .45; flex: none; }
+.reply-btn:hover { opacity: 1; background: var(--panel2); }
+.quote { border-left: 3px solid var(--accent); background: #ffffff10; border-radius: 6px; padding: 3px 8px; margin: 2px 0 4px; font-size: 12px; cursor: pointer; }
+.quote .q-name { font-weight: 700; }
+.quote .q-text { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.msg.flash { animation: flash 1.2s; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent2); } 100% { box-shadow: 0 0 0 2px transparent; } }
+.reply-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; border-top: 1px solid var(--line); }
+.rb-body { flex: 1; min-width: 0; border-left: 3px solid var(--accent); padding-left: 8px; font-size: 13px; }
+.rb-name { font-weight: 700; color: var(--accent); }
+.rb-text { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-x { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px 8px; }
 .msg.sys { align-self: center; background: none; color: var(--muted); font-size: 12px; padding: 2px; text-align: center; }
 .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 .chat-form input { flex: 1; }

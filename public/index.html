@@ -72,6 +72,10 @@
         <button>😂</button><button>❤️</button><button>🔥</button><button>😱</button><button>👍</button><button>😭</button>
       </div>
       <div class="chat" id="chat"></div>
+      <div class="reply-bar" id="replyBar" hidden>
+        <div class="rb-body"><div class="rb-name" id="rbName"></div><div class="rb-text" id="rbText"></div></div>
+        <button type="button" class="rb-x" id="replyCancel" aria-label="Отменить ответ">✕</button>
+      </div>
       <form id="chatForm" class="chat-form">
         <input id="chatInput" placeholder="Сообщение…" autocomplete="off" maxlength="500">
         <button class="btn btn-primary" aria-label="Отправить">➤</button>

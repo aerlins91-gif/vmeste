@@ -87,7 +87,11 @@ function handleAction(room, uid, a) {
     case 'title': if (st.src && !st.src.title) { st.src.title = clean(a.title, 120); } break;
     case 'chat': {
       const text = clean(a.text, 500);
-      if (text) pushChat(room, { uid, name, text });
+      if (!text) break;
+      const msg = { uid, name, text };
+      const orig = a.replyTo && room.chat.find((m) => m.id === a.replyTo && !m.sys);
+      if (orig) msg.reply = { id: orig.id, uid: orig.uid, name: orig.name, text: orig.text.slice(0, 140) };
+      pushChat(room, msg);
       break;
     }
     case 'react': {
