@@ -206,6 +206,10 @@ function showRoom(roomId) {
   let suppressUntil = 0, lastT = null, lastAt = 0, lastPlaying = false, pauseTimer = null, blockTimer = null, seeking = false;
   const now = () => Date.now() + offset;
   const expected = () => (!state ? 0 : state.playing ? state.time + Math.max(0, now() - state.at) / 1000 : state.time);
+  // Пауза, которую телефон сам ставит при входе в полный экран, выходе из него или повороте,
+  // не нажата человеком: её не рассылаем всем, а продолжаем смотреть
+  let fsGuardUntil = 0;
+  const guardFs = () => { fsGuardUntil = Date.now() + 2500; };
   const suppress = (ms) => { suppressUntil = Math.max(suppressUntil, Date.now() + ms); lastT = null; };
   const status = (t) => { $('status').textContent = t || ''; };
 
@@ -330,6 +334,11 @@ function showRoom(roomId) {
   }
   function onLocalPause() {
     if (!state || Date.now() < suppressUntil) return;
+    if (Date.now() < fsGuardUntil) {
+      clearTimeout(pauseTimer);
+      pauseTimer = setTimeout(() => { if (state.playing && player && !player.wantsPlay()) apply(); }, 300);
+      return;
+    }
     clearTimeout(pauseTimer);
     pauseTimer = setTimeout(() => {
       if (player && state.playing && !player.wantsPlay() && Date.now() >= suppressUntil) act('pause', player.time());
@@ -441,6 +450,13 @@ function showRoom(roomId) {
     });
   }
 
+  // Время отправки по часам этого телефона
+  function stamp(m) {
+    const t = document.createElement('span');
+    t.className = 'tm';
+    if (m.ts) t.textContent = new Date(m.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    return t;
+  }
   function addMsg(m, live = true) {
     const box = $('chat');
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -457,6 +473,7 @@ function showRoom(roomId) {
       el.dataset.id = m.id;
       const who = document.createElement('div');
       who.className = 'who'; who.style.color = color(m.uid); who.textContent = m.name;
+      who.appendChild(stamp(m));
       el.appendChild(who);
       if (m.reply) {
         const q = document.createElement('div');
@@ -535,7 +552,13 @@ function showRoom(roomId) {
     document.documentElement.style.setProperty('--vvh', vv.height + 'px');
     document.documentElement.style.setProperty('--vvtop', vv.offsetTop + 'px');
   }
-  if (vv) { vv.addEventListener('resize', fitViewport); vv.addEventListener('scroll', fitViewport); fitViewport(); }
+  if (vv) { vv.addEventListener('resize', () => { guardFs(); fitViewport(); }); vv.addEventListener('scroll', fitViewport); fitViewport(); }
+  // Клавиатура открывается и закрывается — телефон может сам поставить видео на паузу
+  for (const id of ['chatInput', 'fsInput']) { $(id).addEventListener('focus', guardFs); $(id).addEventListener('blur', guardFs); }
+  // В полном экране на телефоне: пока печатаешь, видео и сообщения остаются над клавиатурой
+  const touch = () => matchMedia('(pointer: coarse)').matches;
+  $('fsInput').addEventListener('focus', () => { if (touch()) { $('room').classList.add('kb'); setTimeout(fitViewport, 300); } });
+  $('fsInput').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('fsInput') && document.activeElement !== $('chatInput')) $('room').classList.remove('kb'); fitViewport(); }, 150));
   $('chatInput').addEventListener('focus', () => {
     if (!isPhone()) return;
     $('room').classList.add('kb');
@@ -576,6 +599,7 @@ function showRoom(roomId) {
   $('fsHint').onclick = () => { $('fsHint').hidden = true; };
 
   function enterFs() {
+    guardFs();
     $('room').classList.add('fs');
     wake();
     const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
@@ -589,6 +613,7 @@ function showRoom(roomId) {
     setTimeout(fsHint, 700);
   }
   function exitFs() {
+    guardFs();
     $('room').classList.remove('fs', 'idle');
     clearTimeout(idleTimer);
     $('fsHint').hidden = true;
@@ -599,7 +624,11 @@ function showRoom(roomId) {
     if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
   }
   $('fsBtn').onclick = () => (isFs() ? exitFs() : enterFs());
-  const onFsChange = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && isFs()) exitFs(); };
+  ['orientationchange', 'resize'].forEach((ev) => addEventListener(ev, guardFs));
+  const onFsChange = () => {
+    guardFs();
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && isFs()) exitFs();
+  };
   document.addEventListener('fullscreenchange', onFsChange);
   document.addEventListener('webkitfullscreenchange', onFsChange);
 
@@ -629,6 +658,7 @@ function showRoom(roomId) {
     el.className = 'fs-msg';
     const who = document.createElement('div');
     who.className = 'who'; who.style.color = color(m.uid); who.textContent = m.name;
+    who.appendChild(stamp(m));
     el.appendChild(who);
     if (m.reply) {
       const q = document.createElement('div'); q.className = 'fq';
