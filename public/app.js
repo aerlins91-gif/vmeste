@@ -139,6 +139,7 @@ class VKPlayer {
         clearTimeout(fallback);
         if (!this.ready) { this.ready = true; h.ready(); }
       });
+      if (window.__dbg) for (const ev of ['inited', 'started', 'resumed', 'paused', 'ended', 'error', 'timeupdate']) this.p.on(ev, (e) => { if (ev !== 'timeupdate' || Math.random() < 0.05) window.__dbg('vk:' + ev, e && typeof e.time === 'number' ? e.time.toFixed(1) : ''); });
       this.p.on('started', () => { this.st = 'playing'; h.play(); });
       this.p.on('resumed', () => { this.st = 'playing'; h.play(); });
       this.p.on('paused', () => { this.st = 'paused'; h.pause(); });
@@ -208,7 +209,26 @@ function showRoom(roomId) {
   const expected = () => (!state ? 0 : state.playing ? state.time + Math.max(0, now() - state.at) / 1000 : state.time);
   // Пауза, которую телефон сам ставит при входе в полный экран, выходе из него или повороте,
   // не нажата человеком: её не рассылаем всем, а продолжаем смотреть
+  // ВРЕМЕННО: журнал событий, уходит на сервер, читается по /dbg/<комната>
   let fsGuardUntil = 0;
+  const dbgQ = [], t0 = Date.now();
+  const dbg = (e, d = '') => {
+    const pt = player && player.ready ? (+player.time() || 0).toFixed(1) : '-';
+    dbgQ.push(`+${((Date.now() - t0) / 1000).toFixed(1)}s ${e} ${d} | room:${state ? (state.playing ? 'play' : 'pause') : '?'} pl:${pt} guard:${Date.now() < fsGuardUntil ? 1 : 0} sup:${Date.now() < suppressUntil ? 1 : 0} fs:${$('room').classList.contains('fs') ? 1 : 0} kb:${$('room').classList.contains('kb') ? 1 : 0}`);
+  };
+  const caller = () => ((new Error().stack || '').split('\n').slice(2, 4).map((l) => l.replace(/^.*?(\w*)@.*:(\d+):\d+.*$/, '$1:$2').replace(/^\s*at (\S+).*:(\d+):\d+\)?$/, '$1:$2')).join(' < '));
+  window.__dbg = dbg;
+  setInterval(() => { if (dbgQ.length) post({ type: 'dbg', items: dbgQ.splice(0, 50) }); }, 2000);
+  dbg('open', navigator.userAgent.slice(0, 120) + ' ' + innerWidth + 'x' + innerHeight);
+  setInterval(() => dbg('beat', player && player.ready ? 'playing:' + player.isPlaying() : ''), 10000);
+  document.addEventListener('visibilitychange', () => dbg('visibility', document.visibilityState));
+  addEventListener('pagehide', () => dbg('pagehide'));
+  addEventListener('blur', () => dbg('win-blur', document.activeElement && document.activeElement.tagName));
+  addEventListener('focus', () => dbg('win-focus'));
+  addEventListener('resize', () => dbg('resize', innerWidth + 'x' + innerHeight));
+  addEventListener('orientationchange', () => dbg('orientation'));
+  let lastTouch = 0;
+  document.addEventListener('touchstart', (e) => { if (Date.now() - lastTouch < 300) return; lastTouch = Date.now(); const t = e.target; dbg('touch', (t.id || t.className || t.tagName || '').toString().slice(0, 40)); }, { passive: true, capture: true });
   const guardFs = () => { fsGuardUntil = Date.now() + 2500; };
   const suppress = (ms) => { suppressUntil = Math.max(suppressUntil, Date.now() + ms); lastT = null; };
   const status = (t) => { $('status').textContent = t || ''; };
@@ -235,6 +255,7 @@ function showRoom(roomId) {
 
   // Действие пользователя: сразу применяем у себя и отправляем всем
   function act(type, time, extra) {
+    dbg('ACT:' + type, (+time || 0).toFixed(1) + ' from ' + caller());
     if (!state) return;
     if (type === 'play') state = Object.assign({}, state, { playing: true, time, at: now() });
     if (type === 'pause') state = Object.assign({}, state, { playing: false, time, at: now() });
@@ -259,10 +280,11 @@ function showRoom(roomId) {
     es.addEventListener('chat', (e) => addMsg(JSON.parse(e.data).msg));
     es.addEventListener('users', (e) => renderUsers(JSON.parse(e.data).users));
     es.addEventListener('react', (e) => { const d = JSON.parse(e.data); floatReact(d.emoji, d.name); });
-    es.onerror = () => status('Связь потеряна, переподключаюсь…');
+    es.onerror = () => { dbg('sse-error'); status('Связь потеряна, переподключаюсь…'); };
   }
 
   function onState(s) {
+    dbg('state-in', (s.playing ? 'play' : 'pause') + ' t=' + (+s.time).toFixed(1) + (s.by === uid ? ' (я)' : ' (другой)'));
     state = s;
     const key = srcKey(s.src);
     if (key !== curKey) { curKey = key; mount(s.src); }
@@ -293,6 +315,7 @@ function showRoom(roomId) {
 
   // Привести плеер к общему состоянию комнаты
   function apply() {
+    dbg('apply', caller());
     paintButtons();
     if (!player || !player.ready || !state) return;
     suppress(1500);
@@ -327,12 +350,14 @@ function showRoom(roomId) {
   };
 
   function onLocalPlay() {
+    dbg('local-play');
     $('tapJoin').hidden = !(player && player.isMuted());
     if (!state || Date.now() < suppressUntil) return;
     if (!state.playing) act('play', player.time());
     else if (Math.abs(player.time() - expected()) > 1.5) { suppress(1200); player.seek(expected()); }
   }
   function onLocalPause() {
+    dbg('local-pause');
     if (!state || Date.now() < suppressUntil) return;
     if (Date.now() < fsGuardUntil) {
       clearTimeout(pauseTimer);
@@ -554,7 +579,7 @@ function showRoom(roomId) {
   }
   if (vv) { vv.addEventListener('resize', () => { guardFs(); fitViewport(); }); vv.addEventListener('scroll', fitViewport); fitViewport(); }
   // Клавиатура открывается и закрывается — телефон может сам поставить видео на паузу
-  for (const id of ['chatInput', 'fsInput']) { $(id).addEventListener('focus', guardFs); $(id).addEventListener('blur', guardFs); }
+  for (const id of ['chatInput', 'fsInput']) { $(id).addEventListener('focus', () => { dbg('focus', id); guardFs(); }); $(id).addEventListener('blur', () => { dbg('blur', id); guardFs(); }); }
   // В полном экране на телефоне: пока печатаешь, видео и сообщения остаются над клавиатурой
   const touch = () => matchMedia('(pointer: coarse)').matches;
   $('fsInput').addEventListener('focus', () => { if (touch()) { $('room').classList.add('kb'); setTimeout(fitViewport, 300); } });
@@ -599,6 +624,7 @@ function showRoom(roomId) {
   $('fsHint').onclick = () => { $('fsHint').hidden = true; };
 
   function enterFs() {
+    dbg('enterFs');
     guardFs();
     $('room').classList.add('fs');
     wake();
@@ -613,6 +639,7 @@ function showRoom(roomId) {
     setTimeout(fsHint, 700);
   }
   function exitFs() {
+    dbg('exitFs', caller());
     guardFs();
     $('room').classList.remove('fs', 'idle');
     clearTimeout(idleTimer);
@@ -626,6 +653,7 @@ function showRoom(roomId) {
   $('fsBtn').onclick = () => (isFs() ? exitFs() : enterFs());
   ['orientationchange', 'resize'].forEach((ev) => addEventListener(ev, guardFs));
   const onFsChange = () => {
+    dbg('fullscreenchange', String(!!(document.fullscreenElement || document.webkitFullscreenElement)));
     guardFs();
     if (!document.fullscreenElement && !document.webkitFullscreenElement && isFs()) exitFs();
   };

@@ -94,6 +94,13 @@ function handleAction(room, uid, a) {
       pushChat(room, msg);
       break;
     }
+    case 'dbg': { // ВРЕМЕННО: журнал событий телефона для поиска паузы
+      if (!Array.isArray(a.items)) break;
+      const log = (room.dbg ||= []);
+      for (const it of a.items.slice(0, 60)) log.push(clean(name, 24) + ' ' + clean(it, 300));
+      if (log.length > 1500) log.splice(0, log.length - 1500);
+      break;
+    }
     case 'react': {
       const e = clean(a.emoji, 8);
       if (e) broadcast(room, 'react', { emoji: e, name });
@@ -180,6 +187,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // ВРЕМЕННО: журнал событий комнаты
+  if (parts[0] === 'dbg' && ROOM_RE.test(parts[1] || '')) {
+    const room = rooms.get(parts[1]);
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(room && room.dbg ? room.dbg.join('\n') : '(пусто)');
+  }
   if (url.pathname === '/time') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ now: Date.now() }));
