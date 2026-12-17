@@ -284,6 +284,7 @@ function showRoom(roomId) {
     $('playerHost').innerHTML = '';
     $('tapJoin').hidden = true;
     $('emptyState').hidden = !!src;
+    $('fsExitBtn').hidden = !src || src.type !== 'vk'; // запасной выход, если значок VK не нажимается
     $('fsBtn').hidden = !src || src.type === 'vk'; // у VK своя кнопка, она включает наш режим
     status('');
     if (!src) return;
@@ -637,6 +638,7 @@ function showRoom(roomId) {
     if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
   }
   $('fsBtn').onclick = () => (isFs() ? exitFs() : enterFs());
+  $('fsExitBtn').onclick = exitFs;
   ['orientationchange', 'resize'].forEach((ev) => addEventListener(ev, guardFs));
   const onFsChange = () => {
     guardFs();
