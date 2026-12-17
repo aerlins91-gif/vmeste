@@ -131,14 +131,21 @@ class VKPlayer {
     f.src = `https://vk.com/video_ext.php?oid=${src.oid}&id=${src.id}${src.hash ? '&hash=' + src.hash : ''}&js_api=1`;
     host.appendChild(f);
     const fallback = setTimeout(() => {
-      if (!this.ready) { this.ready = true; h.ready(); h.error('VK не ответил — синхронизация может работать хуже. Если видео не видно, возьми код через «Поделиться → Экспортировать»'); }
+      if (!this.ready) { this.ready = true; $('fsBtn').hidden = false; h.ready(); h.error('VK не ответил — синхронизация может работать хуже. Если видео не видно, возьми код через «Поделиться → Экспортировать»'); }
     }, 9000);
     vkApi().then(() => {
       this.p = VK.VideoPlayer(f);
       this.p.on('inited', () => {
         clearTimeout(fallback);
+        // Полный экран включает сайт, а не VK: иначе iPhone открывает системный плеер,
+        // где не видно сообщений, а при выходе из него видео встаёт на паузу
+        this.call('setFullscreenCatch', true);
         if (!this.ready) { this.ready = true; h.ready(); }
       });
+      this.p.on('fullscreenRequest', (e) => h.fullscreen(!(e && e.fullscreen === false)));
+      // Запасной случай: VK всё-таки открыл свой полный экран
+      this.p.on('fullscreenEnter', () => h.nativeFullscreen());
+      this.p.on('fullscreenExit', () => h.nativeFullscreen());
       this.p.on('started', () => { this.st = 'playing'; h.play(); });
       this.p.on('resumed', () => { this.st = 'playing'; h.play(); });
       this.p.on('paused', () => { this.st = 'paused'; h.pause(); });
@@ -147,6 +154,7 @@ class VKPlayer {
       this.p.on('error', () => h.error('VK не может показать это видео здесь (возможно, встраивание запрещено)'));
     }).catch(() => h.error('Не загрузился плеер VK'));
   }
+  fsState(on) { this.call('setFullscreenState', on); }
   call(fn, ...a) { try { return this.p && this.p[fn] ? this.p[fn](...a) : undefined; } catch { return undefined; } }
   play() { this.call('play'); }
   pause() { this.call('pause'); }
@@ -276,14 +284,15 @@ function showRoom(roomId) {
     $('playerHost').innerHTML = '';
     $('tapJoin').hidden = true;
     $('emptyState').hidden = !!src;
-    $('fsBtn').hidden = !src;
-    $('fsBtn').classList.toggle('vk', !!src && src.type === 'vk');
+    $('fsBtn').hidden = !src || src.type === 'vk'; // у VK своя кнопка, она включает наш режим
     status('');
     if (!src) return;
     const h = {
       ready: () => { status(''); apply(); },
       play: onLocalPlay,
       pause: onLocalPause,
+      fullscreen: (on) => { if (on !== isFs()) (on ? enterFs() : exitFs()); },
+      nativeFullscreen: () => { guardFs(); for (const ms of [400, 1200, 2200]) setTimeout(resumeIfStopped, ms); },
       error: (msg) => status('⚠ ' + msg),
       title: (t) => { if (state && state.src && !state.src.title) post({ type: 'title', title: t }); },
     };
@@ -332,15 +341,17 @@ function showRoom(roomId) {
     if (!state.playing) act('play', player.time());
     else if (Math.abs(player.time() - expected()) > 1.5) { suppress(1200); player.seek(expected()); }
   }
+  function resumeIfStopped() { if (state && state.playing && player && !player.wantsPlay()) apply(); }
   function onLocalPause() {
     if (!state || Date.now() < suppressUntil) return;
     if (Date.now() < fsGuardUntil) {
       clearTimeout(pauseTimer);
-      pauseTimer = setTimeout(() => { if (state.playing && player && !player.wantsPlay()) apply(); }, 300);
+      pauseTimer = setTimeout(resumeIfStopped, 300);
       return;
     }
     clearTimeout(pauseTimer);
     pauseTimer = setTimeout(() => {
+      if (Date.now() < fsGuardUntil) return resumeIfStopped();
       if (player && state.playing && !player.wantsPlay() && Date.now() >= suppressUntil) act('pause', player.time());
     }, 400);
   }
@@ -601,6 +612,7 @@ function showRoom(roomId) {
   function enterFs() {
     guardFs();
     $('room').classList.add('fs');
+    if (player && player.fsState) player.fsState(true);
     wake();
     const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
     if (req) {
@@ -615,6 +627,7 @@ function showRoom(roomId) {
   function exitFs() {
     guardFs();
     $('room').classList.remove('fs', 'idle');
+    if (player && player.fsState) player.fsState(false);
     clearTimeout(idleTimer);
     $('fsHint').hidden = true;
     $('fsForm').hidden = true; $('fsReply').hidden = true;
